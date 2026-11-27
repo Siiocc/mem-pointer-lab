@@ -147,16 +147,16 @@ Standard bidirectional search~\cite{pohl1971bidirectional} assumes balanced forw
 \STATE $B \leftarrow D_{\max} - k_{\text{eff}};\; \text{MemoDead} \leftarrow \emptyset;\; \mathcal{P} \leftarrow \emptyset$
 \STATE \textbf{Procedure} \textsc{BwdDFS}($a, d, \text{offs}, \text{vis}$):
 \STATE \quad $\text{align} \leftarrow (d = 0)\; ?\; 4 : 8$
-\STATE \quad \textbf{if} $(a, B - d) \in \text{MemoDead}$ \textbf{then return} \FALSE
-\STATE \quad $\text{hit} \leftarrow \FALSE$
+\STATE \quad \textbf{if} $(a, B - d) \in \text{MemoDead}$ \textbf{then return} \textbf{false}
+\STATE \quad $\text{hit} \leftarrow \textbf{false}$
 \STATE \quad \textbf{for each} $(t, s) \in G_{\text{rev}}.\text{RangeQuery}(a - O_{\max}, a)$ \textbf{do}
 \STATE \quad\quad $\Delta \leftarrow a - t$
 \STATE \quad\quad \textbf{if} $\Delta \bmod \text{align} \neq 0$ \OR $s \in \text{vis}$ \textbf{then continue}
 \STATE \quad\quad $\text{offs}' \leftarrow [\Delta] \mathbin{\Vert} \text{offs}$
-\STATE \quad\quad \textbf{if} $s \in R$ \textbf{then} emit $(s, \text{offs}')$ to $\mathcal{P}$; $\text{hit} \leftarrow \TRUE$
+\STATE \quad\quad \textbf{if} $s \in R$ \textbf{then} emit $(s, \text{offs}')$ to $\mathcal{P}$; $\text{hit} \leftarrow \textbf{true}$
 \STATE \quad\quad \textbf{if} $d + 1 = B$ \AND $s \in F$ \textbf{then}
-\STATE \quad\quad\quad \textbf{for each} $\text{pr} \in F[s]$ disjoint from $\text{vis}$ \textbf{do} emit $\text{Merge}(\text{pr}, \text{offs}')$; $\text{hit} \leftarrow \TRUE$
-\STATE \quad\quad \textbf{if} $d + 1 < B$ \AND \textsc{BwdDFS}($s, d+1, \text{offs}', \text{vis} \cup \{s\}$) \textbf{then} $\text{hit} \leftarrow \TRUE$
+\STATE \quad\quad\quad \textbf{for each} $\text{pr} \in F[s]$ disjoint from $\text{vis}$ \textbf{do} emit $\text{Merge}(\text{pr}, \text{offs}')$; $\text{hit} \leftarrow \textbf{true}$
+\STATE \quad\quad \textbf{if} $d + 1 < B$ \AND \textsc{BwdDFS}($s, d+1, \text{offs}', \text{vis} \cup \{s\}$) \textbf{then} $\text{hit} \leftarrow \textbf{true}$
 \STATE \quad \textbf{if not} $\text{hit}$ \textbf{then} $\text{MemoDead}.\text{insert}((a, B - d))$
 \STATE \quad \textbf{return} $\text{hit}$
 \STATE \textsc{BwdDFS}($T, 0, [], \{T\}$); \textbf{return} $\mathcal{P}$
