@@ -272,7 +272,7 @@ If you use this codebase, ECS benchmark simulator, or the Godot 4.3 / Cheat Engi
 
 ```bibtex
 @software{siiocc_2026_mem_pointer_lab,
-  author       = {Sii (Siiocc)},
+  author       = {Siyuan Li},
   title        = {{mem-pointer-lab: Dynamic Memory Data Identification and Multi-Level Pointer Chain Optimization for Modern 3D Game Engines}},
   month        = nov,
   year         = 2026,

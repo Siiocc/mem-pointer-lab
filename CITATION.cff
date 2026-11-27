@@ -3,7 +3,10 @@ title: "mem-pointer-lab: Dynamic Memory Data Identification and Multi-Level Poin
 message: "If you use this software or benchmark dataset in your research, please cite it using the metadata below."
 type: software
 authors:
-  - name: "Sii (Siiocc)"
+  - family-names: "Li"
+    given-names: "Siyuan"
+    affiliation: "China University of Mining and Technology"
+    email: "sii@cumt.edu.cn"
 version: "1.0.0"
 doi: "10.5281/zenodo.24586921"
 date-released: "2026-11-27"
