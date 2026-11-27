@@ -1,0 +1,5 @@
+structure,sort,threads,edges,static_roots,build_ms,sort_ms,peak_mib,structure_mib
+std::map,-,1,2136131,792,1501.311,1501.311,185.11,187.20
+CSR,std::sort,1,2136131,792,249.998,238.876,33.47,65.75
+CSR,radix,1,2136131,792,88.380,78.190,65.36,65.75
+CSR,radix,24,2136131,792,50.939,40.416,66.07,65.75

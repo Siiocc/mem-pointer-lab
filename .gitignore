@@ -1,0 +1,31 @@
+# Build outputs & IDE
+build/
+out/
+.vs/
+*.user
+*.suo
+
+# Runtime / benchmark scratch artifacts
+ground_truth.json
+*.json.tmp
+*.mplg
+*.csr
+chains*.bin
+*.PTR
+*.PTR.*
+*.CT
+*.log
+
+# Python cache
+__pycache__/
+*.pyc
+.venv/
+
+# Real-engine local downloads & temporary outputs (re-download Godot 4.3 via official release)
+real_engine_test/godot4/
+real_engine_test/out/
+real_engine_test/godot_cmd.txt
+real_engine_test/godot_out.txt
+real_engine_test/godot_err.txt
+real_engine_test/godot_project/.godot/
+results/invalid_runs/
