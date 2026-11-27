@@ -117,9 +117,10 @@ Extracting valid edges over tens of millions of 64-bit words is accelerated by a
 
 Standard bidirectional search~\cite{pohl1971bidirectional} assumes balanced forward and backward branching factors ($O(B^{D/2})$). In 64-bit game processes, $B_{\text{fwd}} \gg B_{\text{bwd}}$ from static roots, causing symmetric splits to exhaust memory. Algorithm~\ref{alg:mitm} introduces \textbf{Asymmetric-MitM}: Phase~1 expands a bounded forward frontier from $R$ into a flat hash table up to $k_{\text{fwd}}$ levels (default 2), guarded by a hard node fuse (\texttt{MAX\_FWD\_NODES}) that cleanly caps expansion at $k_{\text{eff}} \le k_{\text{fwd}}$ on high-fan-out engines. Phase~2 runs backward DFS from $T$ for $B = D_{\max} - k_{\text{eff}}$ levels with mixed alignment (4\,B leaf / 8\,B pointer), cycle exclusion, and \texttt{(slot, rem\_depth)} dead-end memoization. Short chains ($< B$) terminate directly upon hitting $R$, while deeper chains merge with \texttt{FwdFrontier} \emph{exclusively} at exact backward depth $B$. Consequently, every valid chain is emitted exactly once, preserving strict set equality with exhaustive pruned search.
 
-\begin{algorithm}[t]
+\begin{algorithm}[!t]
 \caption{Asymmetric-MitM Pointer Chain Localization}
 \label{alg:mitm}
+\footnotesize
 \begin{algorithmic}[1]
 \REQUIRE CSR graphs $G_{\text{rev}}, G_{\text{fwd}}$, static roots $R$, target $T$, depth $D_{\max}$, offset $O_{\max}$, requested split $k_{\text{fwd}}$, fuse limit $N_{\max}$
 \ENSURE Complete deduplicated chain set $\mathcal{P}$
