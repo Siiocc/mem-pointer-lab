@@ -258,14 +258,14 @@ Fig.~\ref{fig:kfwd} sweeps $k_{\text{fwd}} \in \{0,\dots,5\}$ at depth~7 (1T). P
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.82\textwidth]{figures/fig7_godot4_real_engine.pdf}
+\includegraphics[width=0.76\textwidth]{figures/fig7_godot4_real_engine.pdf}
 \caption{Real-engine validation on live 64-bit \textbf{Godot 4.3-stable} (880,313 edges, 24,792 static roots): (a) 22.0$\times$ single-thread MitM speedup and automatic fuse protection at $k=2$; (b) depth and offset scaling (24T); (c) unique cross-ASLR convergence ($2.30\text{M} \to 211 \to 1$) to exact \texttt{Node3D::Transform3D} chains.}
 \label{fig:godot}
 \end{figure*}
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.82\textwidth]{figures/fig8_godot4_vs_ce.pdf}
+\includegraphics[width=0.76\textwidth]{figures/fig8_godot4_vs_ce.pdf}
 \caption{Head-to-head comparison against \textbf{Cheat Engine 7.4} on the same live Godot 4.3 process (24 threads, median of 5/5/3 runs with min--max whiskers): (a) latency decomposition separating core MitM solve from snapshot/graph/disk I/O; (b) peak working set and commit memory; (c) raw vs.\ compressed disk output size and core solver speedup.}
 \label{fig:vsce}
 \end{figure*}
