@@ -1,5 +1,9 @@
 # mem-pointer-lab
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24586921.svg)](https://doi.org/10.5281/zenodo.24586921)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![C++20](https://img.shields.io/badge/C%2B%2B-20%20%2F%20AVX2-00599C.svg)](CMakeLists.txt)
+
 **面向现代三维游戏引擎的动态内存数据识别与多级指针链优化定位技术研究** —— 配套实验工程
 
 A Windows x64 / C++20 toolkit and research testbed for **locating dynamic values in another process
@@ -261,3 +265,20 @@ target_sim --depth <3..8> --noise <N> --seed <S> [--session <S>] [--stale <K>]
 * Graph objects come from the simulator's own arena allocator, so candidate counts are reproducible
   run to run (the Windows low-fragmentation heap randomises allocation order).
 * Interactive commands: `set`, `add`, `sub`, `pos`, `relocate`, `show`, `dump`, `quit`.
+
+## Citation
+
+If you use this codebase, ECS benchmark simulator, or the Godot 4.3 / Cheat Engine 7.4 comparison dataset in academic work, please cite:
+
+```bibtex
+@software{siiocc_2026_mem_pointer_lab,
+  author       = {Sii (Siiocc)},
+  title        = {{mem-pointer-lab: Dynamic Memory Data Identification and Multi-Level Pointer Chain Optimization for Modern 3D Game Engines}},
+  month        = nov,
+  year         = 2026,
+  publisher    = {Zenodo},
+  version      = {v1.0.0},
+  doi          = {10.5281/zenodo.24586921},
+  url          = {https://doi.org/10.5281/zenodo.24586921}
+}
+```

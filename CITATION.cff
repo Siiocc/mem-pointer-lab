@@ -5,6 +5,7 @@ type: software
 authors:
   - name: "Sii (Siiocc)"
 version: "1.0.0"
+doi: "10.5281/zenodo.24586921"
 date-released: "2026-11-27"
 license: MIT
 repository-code: "https://github.com/Siiocc/mem-pointer-lab"
