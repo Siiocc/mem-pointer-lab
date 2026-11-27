@@ -1,0 +1,313 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{Efficient Dynamic Memory Identification and Multi-Level Pointer Chain Localization for Modern 3D Game Engines via CSR Graphs and Asymmetric Bidirectional Pruning}
+
+\author{\IEEEauthorblockN{Sii (Siiocc)\IEEEauthorrefmark{1}}
+\IEEEauthorblockA{\IEEEauthorrefmark{1}Independent Researcher / Department of Computer Science (Edit Affiliation in Overleaf)\\
+Email: \texttt{your.email@institution.edu} \quad Artifact DOI: \url{https://doi.org/10.5281/zenodo.24586921}}
+}
+
+\maketitle
+
+\begin{abstract}
+Non-invasive runtime memory diagnostics, stripped-build regression testing, and automated quality assurance (QA) in modern 64-bit 3D game engines require locating dynamic heap state and recovering stable multi-level pointer chains that survive process restarts and Address Space Layout Randomization (ASLR). Existing external memory analyzers struggle with lightly obfuscated runtime values and suffer from high memory footprints, poor cache locality, and combinatorial pointer-chain explosion at depths of 5--7 levels. We present \texttt{mem-pointer-lab}, a Windows x64 C++20/AVX2 framework combining three synergistic techniques: (1) a chunked multi-threaded virtual memory snapshot layer (12.1\,GiB/s peak read throughput) paired with key-free algebraic-invariant differential scanners for XOR ($v \oplus K$) and modular-$2^{32}$ affine ($a \cdot v + b \bmod 2^{32}$) encodings accelerated by AVX2 (1.87$\times$--3.13$\times$ speedup, 20--25\,GiB/s); (2) a Compressed Sparse Row Pointer Map (CSR-PM) constructed via AVX2 range pre-filtering (rejecting 96.85\%--99.93\% of non-pointer words) and 24-thread parallel LSD radix sort, reducing 2.14M-edge graph construction from 1,501\,ms and 185.1\,MiB (\texttt{std::map}) to 50.9\,ms (29.5$\times$ faster) and 66.1\,MiB (64.3\% lower peak memory); and (3) an Asymmetric Meet-in-the-Middle (Asymmetric-MitM) solver with mixed alignment pruning, cycle exclusion, dead-end memoization, and automatic forward-frontier fusing. On a reproducible Entity-Component-System (ECS) benchmark, Asymmetric-MitM achieves 1,055$\times$ speedup at depth 5 and 108$\times$ speedup over pruned backward search at depth 7 (88.9\,ms vs.\ 9,603\,ms, while baseline DFS times out past 30\,s) with provably identical result sets (100\% ground-truth recall). End-to-end validation on a live 64-bit \textbf{Godot 4.3-stable} 3D scene (880k edges) demonstrates 22.0$\times$ single-thread speedup, unique convergence ($2.30\text{M} \to 211 \to 1$) across three ASLR restarts to exact C++ \texttt{Node3D::Transform3D} chains, and an \textbf{8.76$\times$ end-to-end speedup} (25.5$\times$ core solve) with \textbf{58.4\% lower peak commit memory} over \textbf{Cheat Engine 7.4} at Depth~5 / \texttt{0x800} (median of 5 runs), alongside a quantitative bottleneck analysis at multi-million-chain scales.
+\end{abstract}
+
+\begin{IEEEkeywords}
+3D game engines, runtime memory diagnostics, multi-level pointer chain, compressed sparse row, meet-in-the-middle search, SIMD vectorization, Godot 4.
+\end{IEEEkeywords}
+
+% =============================================================================
+\section{Introduction}
+% =============================================================================
+
+Modern 3D game engines such as Godot~4~\cite{godot4} and Unreal Engine~5 rely on 64-bit native C++ architectures with deeply nested Entity-Component or SceneTree object hierarchies. During release-build quality assurance (QA), automated regression testing, and non-invasive runtime state monitoring of stripped binaries (where source code or PDB debugging symbols are unavailable), diagnostic frameworks must observe dynamic heap variables---such as player 3D transform coordinates, physics body states, or entity attributes---without recompiling the engine or injecting intrusive hooks that perturb frame timing.
+
+Achieving reliable, high-throughput external memory tracking on 64-bit 3D engines presents three tightly coupled challenges:
+\begin{enumerate}
+    \item \textbf{Lightly obfuscated runtime values:} Production engines and runtime subsystems frequently apply lightweight XOR masking ($v \oplus K$) or affine linear transformations ($a \cdot v + b \bmod 2^{32}$) to sensitive state fields, defeating standard exact-value memory scans.
+    \item \textbf{64-bit pointer-map memory and cache bottlenecks:} A 64-bit 3D engine process commonly commits hundreds of megabytes of writable heap containing millions of valid pointer edges. Pointer-heavy tree structures such as \texttt{std::map} incur severe allocation overhead and pointer-chasing cache misses.
+    \item \textbf{Asymmetric combinatorial explosion in deep pointer search:} Due to ASLR and dynamic heap allocation, stable cross-session localization requires recovering a multi-level pointer chain rooted in a writable static module section (\texttt{.data}/\texttt{.bss}). At depths $D \in [5, 7]$, unreachable stale heap objects generate massive dead-end subtrees for backward search, while global engine singletons in static memory exhibit extreme forward fan-out (e.g., 40.6$\times$ in a single hop in Godot~4.3), causing naive bidirectional splits to blow up.
+\end{enumerate}
+
+To solve these challenges, we design, implement, and evaluate \texttt{mem-pointer-lab}, an open-source Windows x64 C++20/AVX2 toolkit archived with a permanent DOI~\cite{siiocc2026mempointerlab}. Our primary contributions are:
+\begin{itemize}
+    \item \textbf{Concurrent chunked snapshots and algebraic-invariant AVX2 scanners} (Section~\ref{sec:snapshot_scan}): We derive key-free XOR differential elimination and modular-$2^{32}$ three-state cross-multiplication invariants that handle unsigned 32-bit overflow wrap-around exactly, achieving 20--25\,GiB/s scan bandwidth.
+    \item \textbf{Compressed Sparse Row Pointer Map (CSR-PM)} (Section~\ref{sec:csr_mitm}): Combining AVX2 range pre-filtering with parallel LSD radix sort builds bidirectional contiguous pointer graphs 29.5$\times$ faster than \texttt{std::map} at one-third the memory footprint, with checksummed on-disk persistence.
+    \item \textbf{Asymmetric Meet-in-the-Middle pruning with automatic fusing} (Section~\ref{sec:csr_mitm}): By meeting a bounded, fuse-protected forward frontier at exact depth $B = D_{\max} - k_{\text{eff}}$ from a pruned and dead-end-memoized backward search, our solver guarantees set-identical completeness to exhaustive pruned search while achieving up to 1,055$\times$ speedup.
+    \item \textbf{Dual-track empirical evaluation and Cheat Engine~7.4 comparison} (Section~\ref{sec:eval}): We evaluate all components on both a deterministic ECS simulator and a live 64-bit Godot~4.3 3D scene, including 5-repeat median head-to-head benchmarks against Cheat Engine~7.4~\cite{cheatengine} that reveal both an 8.76$\times$ end-to-end advantage at practical offset bounds (\texttt{0x800}) and an honest I/O serialization trade-off at 3.1M--4.4M chain scales.
+\end{itemize}
+
+\emph{Ethical Scope:} All experiments strictly target our own test simulator and open-source Godot~4.3 scenes using standard read-only OS inspection APIs (\texttt{OpenProcess} / \texttt{ReadProcessMemory}); our toolkit does not modify target binaries or bypass anti-tamper protections.
+
+% =============================================================================
+\section{Background and 3D Engine Memory Characteristics}
+% =============================================================================
+
+On Windows x64, each process manages a 128\,TiB user virtual address space via kernel Virtual Address Descriptors (VADs)~\cite{russinovich2017windows}. Enumerating regions with \texttt{VirtualQueryEx} enables filtering strictly for committed (\texttt{MEM\_COMMIT}), readable/writable pages while excluding \texttt{PAGE\_NOACCESS} and \texttt{PAGE\_GUARD}. Parsing Portable Executable (PE) section headers of loaded modules via \texttt{EnumProcessModulesEx} isolates writable static data sections (\texttt{.data}, \texttt{.bss}), which serve as ASLR-invariant static roots $R$ (expressed as \texttt{module\_name + section\_offset}).
+
+Dynamic binary instrumentation (DBI) frameworks such as Pin~\cite{luk2005pin} and DynamoRIO~\cite{bruening2003dynamorio} provide fine-grained instruction tracing but impose significant runtime overhead unsuitable for frame-time-sensitive 3D rendering loops. External pointer scanners (most notably Cheat Engine~\cite{cheatengine}) avoid target instrumentation by snapshotting process memory and performing multi-threaded backward DFS, yet face high fixed initialization latency and dead-end branch amplification in deep 64-bit heaps.
+
+Profiling native 64-bit 3D engines (such as Godot~4's \texttt{SceneTree} / \texttt{Node3D} hierarchy) highlights three structural properties that guide our design:
+\begin{enumerate}
+    \item \textbf{Mixed alignment:} Intermediate 64-bit object pointers are naturally 8-byte aligned, whereas terminal scalar attributes (\texttt{int32\_t} health, \texttt{float} 3D coordinates) are 4-byte aligned. Enforcing uniform 8-byte alignment across all levels erroneously prunes valid chains.
+    \item \textbf{Struct offset locality:} Intra-object field offsets cluster within bounded windows ($\Delta \in [0, \texttt{0x800}]$ or $[0, \texttt{0x1000}]$).
+    \item \textbf{Severe forward/backward fan-out asymmetry:} Global engine singletons in static memory fan out rapidly across heap pools, whereas backward traversal from a single leaf field expands more slowly once alignment, cycle, and dead-end pruning are applied.
+\end{enumerate}
+
+% =============================================================================
+\section{Concurrent Snapshotting and Anti-Obfuscation Scanning}
+\label{sec:snapshot_scan}
+% =============================================================================
+
+\subsection{Chunked Multi-Threaded Virtual Memory Snapshots}
+
+To minimize kernel-mode transition overhead while balancing load across large heap allocations, \texttt{MemorySnapshot} splits committed regions exceeding \texttt{chunk\_size} (default 2\,MiB) into uniform work units dispatched across $T$ worker threads calling \texttt{ReadProcessMemory}. Captured regions are stored sorted by base address, enabling $O(\log M)$ binary-search lookup \texttt{FindRegion(addr)} for all downstream scanning and graph-extraction stages.
+
+\subsection{Algebraic-Invariant Differential Value Scanning}
+
+Beyond standard AVX2 exact scanning for \texttt{int32}, \texttt{int64}, \texttt{float}, and \texttt{double} (comparing 8~$\times$~32-bit or 4~$\times$~64-bit lanes per instruction via \texttt{\_mm256\_cmpeq\_epi32/64} and extracting hits with \texttt{\_tzcnt\_u32}), we formulate two key-free differential models:
+
+\subsubsection{XOR Differential Elimination ($r_t = v_t \oplus K$)}
+Given two snapshots $(S_1, S_2)$ captured at distinct known plaintext states $(v_1, v_2)$ under an unknown session-constant key $K$, XORing corresponding raw 32-bit words cancels $K$:
+\begin{equation}
+(r_1 \oplus r_2) = (v_1 \oplus K) \oplus (v_2 \oplus K) = (v_1 \oplus v_2), \quad r_1 \neq r_2.
+\label{eq:xor}
+\end{equation}
+Equation~\eqref{eq:xor} vectorizes directly with two AVX2 XOR instructions and one equality comparison per 8 lanes.
+
+\subsubsection{Modular-$2^{32}$ Affine Three-State Invariant}
+For linear obfuscation $r_t \equiv a \cdot v_t + b \pmod{2^{32}}$ with unknown $a \not\equiv 0$ and $b$, three snapshots $(S_1, S_2, S_3)$ at distinct plaintext values $(v_1, v_2, v_3)$ eliminate $b$ via modular differences $\Delta r_{21} = r_2 - r_1$ and $\Delta r_{32} = r_3 - r_2$, and eliminate $a$ via exact 32-bit unsigned modular cross-multiplication:
+\begin{equation}
+\Delta r_{32} \cdot \Delta v_{21} \equiv \Delta r_{21} \cdot \Delta v_{32} \pmod{2^{32}}, \quad r_1 \neq r_2,\; r_2 \neq r_3.
+\label{eq:affine}
+\end{equation}
+Unlike 64-bit signed casting, computing \eqref{eq:affine} in $\mathbb{Z}/2^{32}\mathbb{Z}$ handles 32-bit unsigned overflow wrap-around without false negatives and maps cleanly onto AVX2 \texttt{\_mm256\_mullo\_epi32}.
+
+% =============================================================================
+\section{CSR Pointer Graph and Asymmetric Bidirectional Pruning}
+\label{sec:csr_mitm}
+% =============================================================================
+
+\subsection{Problem Formulation}
+
+Let a process snapshot define a directed pointer graph $G = (V, E)$, where each edge $e = (\text{src}, \text{dst}) \in E$ represents an 8-byte aligned address $\text{src}$ storing a 64-bit value $\text{dst}$ that points inside a valid committed region. Given static root slots $R$, target address $T$, maximum depth $D_{\max}$, and maximum struct offset $O_{\max}$, a valid $k$-level pointer chain $(r, [\Delta_1, \dots, \Delta_k])$ satisfies $r \in R$, $p_0 = \text{Deref}(r)$, $p_i = \text{Deref}(p_{i-1} + \Delta_i)$ for $1 \le i < k$, and $p_{k-1} + \Delta_k = T$, subject to $0 \le \Delta_i \le O_{\max}$, $\Delta_i \equiv 0 \pmod{8}$ for $i < k$, and $\Delta_k \equiv 0 \pmod{4}$.
+
+\subsection{Compact CSR Pointer Map (CSR-PM)}
+
+Extracting valid edges over tens of millions of 64-bit words is accelerated by an AVX2 coarse range pre-filter testing $A_{\min} \le w \le A_{\max}$ across 4 words per cycle, rejecting 96.85\%--99.93\% of non-pointer data before invoking \texttt{FindRegion}. Accepted edges are stored as contiguous 16-byte \texttt{PointerEdge} structs and sorted into dual Compressed Sparse Row (CSR)~\cite{buluc2009parallel} views---sorted by \texttt{dst} for backward range queries $[a - O_{\max}, a]$ and by \texttt{src} for forward range queries $[a, a + O_{\max}]$---using an 8-bit parallel LSD radix sort~\cite{merrill2011radix} augmented with a page-granularity index. Unlike \texttt{std::map} (which incurs $\ge 48$--64\,B per-node tree and allocator overhead), CSR-PM packs 2.14M edges into 65.8\,MiB of cache-friendly arrays and supports FNV-1a checksummed binary serialization for offline re-solving.
+
+\subsection{Asymmetric Meet-in-the-Middle Pruning (Asymmetric-MitM)}
+
+Standard bidirectional search~\cite{pohl1971bidirectional} assumes balanced forward and backward branching factors ($O(B^{D/2})$). In 64-bit game processes, $B_{\text{fwd}} \gg B_{\text{bwd}}$ from static roots, causing symmetric splits to exhaust memory. Algorithm~\ref{alg:mitm} introduces \textbf{Asymmetric-MitM}: Phase~1 expands a bounded forward frontier from $R$ into a flat hash table up to $k_{\text{fwd}}$ levels (default 2), guarded by a hard node fuse (\texttt{MAX\_FWD\_NODES}) that cleanly caps expansion at $k_{\text{eff}} \le k_{\text{fwd}}$ on high-fan-out engines. Phase~2 runs backward DFS from $T$ for $B = D_{\max} - k_{\text{eff}}$ levels with mixed alignment (4\,B leaf / 8\,B pointer), cycle exclusion, and \texttt{(slot, rem\_depth)} dead-end memoization. Short chains ($< B$) terminate directly upon hitting $R$, while deeper chains merge with \texttt{FwdFrontier} \emph{exclusively} at exact backward depth $B$. Consequently, every valid chain is emitted exactly once, preserving strict set equality with exhaustive pruned search.
+
+\begin{algorithm}[t]
+\caption{Asymmetric-MitM Pointer Chain Localization}
+\label{alg:mitm}
+\begin{algorithmic}[1]
+\REQUIRE CSR graphs $G_{\text{rev}}, G_{\text{fwd}}$, static roots $R$, target $T$, depth $D_{\max}$, offset $O_{\max}$, requested split $k_{\text{fwd}}$, fuse limit $N_{\max}$
+\ENSURE Complete deduplicated chain set $\mathcal{P}$
+\STATE \textbf{// Phase 1: Fuse-Protected Forward Frontier}
+\STATE $F \leftarrow \emptyset$ \COMMENT{Flat hash map: $\text{heap\_addr} \to \text{List}\langle\text{Prefix}\rangle$}
+\FOR{each $r \in R$}
+    \STATE $p \leftarrow \text{Deref}(r)$; \textbf{if} $\text{ValidHeap}(p)$ \textbf{then} add $(r, [])$ to $F[p]$
+\ENDFOR
+\STATE $k_{\text{eff}} \leftarrow 0$
+\FOR{$d = 1$ \TO $k_{\text{fwd}}$}
+    \STATE $F_{\text{next}} \leftarrow \emptyset$
+    \FOR{each $(a, \text{prefs}) \in F$}
+        \FOR{each $(s, t) \in G_{\text{fwd}}.\text{RangeQuery}(a, a + O_{\max})$}
+            \IF{$(s - a) \bmod 8 = 0$ \AND $t \notin \text{prefs}$}
+                \STATE insert $(\text{prefs} \mathbin{\Vert} [s-a])$ into $F_{\text{next}}[t]$
+                \IF{$|F_{\text{next}}| > N_{\max}$}
+                    \STATE \textbf{break} outer loop \COMMENT{Fuse triggered; retain $k_{\text{eff}}$}
+                \ENDIF
+            \ENDIF
+        \ENDFOR
+    \ENDFOR
+    \STATE $F \leftarrow F_{\text{next}};\; k_{\text{eff}} \leftarrow d$
+\ENDFOR
+\STATE \textbf{// Phase 2: Pruned Memoized Backward Search ($B = D_{\max} - k_{\text{eff}}$)}
+\STATE $B \leftarrow D_{\max} - k_{\text{eff}};\; \text{MemoDead} \leftarrow \emptyset;\; \mathcal{P} \leftarrow \emptyset$
+\STATE \textbf{Procedure} \textsc{BwdDFS}($a, d, \text{offs}, \text{vis}$):
+\STATE \quad $\text{align} \leftarrow (d = 0)\; ?\; 4 : 8$
+\STATE \quad \textbf{if} $(a, B - d) \in \text{MemoDead}$ \textbf{then return} \FALSE
+\STATE \quad $\text{hit} \leftarrow \FALSE$
+\STATE \quad \textbf{for each} $(t, s) \in G_{\text{rev}}.\text{RangeQuery}(a - O_{\max}, a)$ \textbf{do}
+\STATE \quad\quad $\Delta \leftarrow a - t$
+\STATE \quad\quad \textbf{if} $\Delta \bmod \text{align} \neq 0$ \OR $s \in \text{vis}$ \textbf{then continue}
+\STATE \quad\quad $\text{offs}' \leftarrow [\Delta] \mathbin{\Vert} \text{offs}$
+\STATE \quad\quad \textbf{if} $s \in R$ \textbf{then} emit $(s, \text{offs}')$ to $\mathcal{P}$; $\text{hit} \leftarrow \TRUE$
+\STATE \quad\quad \textbf{if} $d + 1 = B$ \AND $s \in F$ \textbf{then}
+\STATE \quad\quad\quad \textbf{for each} $\text{pr} \in F[s]$ disjoint from $\text{vis}$ \textbf{do} emit $\text{Merge}(\text{pr}, \text{offs}')$; $\text{hit} \leftarrow \TRUE$
+\STATE \quad\quad \textbf{if} $d + 1 < B$ \AND \textsc{BwdDFS}($s, d+1, \text{offs}', \text{vis} \cup \{s\}$) \textbf{then} $\text{hit} \leftarrow \TRUE$
+\STATE \quad \textbf{if not} $\text{hit}$ \textbf{then} $\text{MemoDead}.\text{insert}((a, B - d))$
+\STATE \quad \textbf{return} $\text{hit}$
+\STATE \textsc{BwdDFS}($T, 0, [], \{T\}$); \textbf{return} $\mathcal{P}$
+\end{algorithmic}
+\end{algorithm}
+
+Finally, cross-session convergence (\texttt{RescanChains}) reloads candidate chains against a restarted process snapshot and target $T_{\text{new}}$, dereferencing each chain's \texttt{module+offset} and offset sequence in $O(|\mathcal{P}| \cdot D)$ time to discard broken or mismatched paths within milliseconds.
+
+% =============================================================================
+\section{Experimental Evaluation}
+\label{sec:eval}
+% =============================================================================
+
+\subsection{Experimental Setup and Reproducible ECS Testbed}
+
+All experiments were conducted on Windows~11 x64 with a 24-thread AVX2 CPU and an NVIDIA GeForce RTX 5070 Laptop GPU. All C++20 targets were compiled with Visual Studio 2022 (MSVC 14.44 Release x64, \texttt{/O2 /arch:AVX2 /W4 /WX}).
+
+To enable controlled ablation experiments with exact ground truth, we developed \texttt{target\_sim}, a reproducible C++ ECS heap simulator using a deterministic arena allocator. It models a multi-level \texttt{Manager $\to$ Scene $\to$ EntityPool $\to$ Component $\to$ Field} hierarchy with configurable depth (3--8), per-object decoy pointers (\texttt{--noise 8}), unreachable stale objects (\texttt{--stale 512}) representing backward dead-ends, 256\,MiB heap ballast, and selectable obfuscation (\texttt{none}/\texttt{xor}/\texttt{affine}), exporting \texttt{ground\_truth.json} for automated recall verification. All simulator benchmarks report the median of 5 runs (3 for runs $>5$\,s, 30\,s timeout).
+
+\subsection{Snapshot Concurrency and AVX2 Anti-Obfuscation Scanning}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig1_snapshot_threads.pdf}
+\caption{Snapshot read latency and throughput across reader thread counts on a 273.6\,MiB target heap (298 chunks of 2\,MiB, median of 5 runs).}
+\label{fig:snap}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig2_scanner_simd.pdf}
+\caption{Scalar vs.\ AVX2 scan latency and throughput across exact and algebraic-invariant differential kernels (273.6\,MiB per snapshot, median of 5).}
+\label{fig:simd}
+\end{figure}
+
+As shown in Fig.~\ref{fig:snap}, multi-threaded chunked reading scales from 39.7\,ms (6.74\,GiB/s) at 1 thread to a peak of \textbf{22.0\,ms (12.12\,GiB/s, 1.80$\times$)} at 8 threads, before regressing to 25.8\,ms (1.54$\times$) at 16 threads due to Windows kernel address-space lock contention and memory bandwidth saturation.
+
+Fig.~\ref{fig:simd} compares scalar and AVX2 value-scanning kernels. Functional closed-loop verification confirms unique ground-truth hits for plaintext (\texttt{59 $\to$ 1}), XOR (\texttt{1 $\to$ 1}, whereas plaintext scanning misses the target and yields 27 false positives), and modular-$2^{32}$ affine (\texttt{1 $\to$ 1}) modes. AVX2 delivers \textbf{3.13$\times$} speedup on exact \texttt{int32} (40.2\,ms $\to$ 12.8\,ms), \textbf{2.91$\times$} on \texttt{float32}, \textbf{2.48$\times$} on XOR-diff (\textbf{25.49\,GiB/s}), and \textbf{1.87$\times$} on 3-snapshot affine-ratio (\textbf{24.77\,GiB/s}), with bit-identical candidate sets.
+
+\subsection{CSR Graph Construction and Solver Ablation}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig3_graph_build.pdf}
+\caption{Pointer graph construction latency (log scale) and peak memory footprint for 2.14M edges: \texttt{std::map} vs.\ CSR with \texttt{std::sort} and LSD radix sort.}
+\label{fig:graph}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig4_solver_ablation.pdf}
+\caption{Pointer-chain solver ablation across depths 3, 5, and 7 (\texttt{--noise 8 --stale 512 --max-offset 0x800}, 30\,s timeout, log scale).}
+\label{fig:ablation}
+\end{figure}
+
+On 12.85M candidate words yielding 2,136,131 valid pointer edges, our AVX2 range pre-filter rejects \textbf{99.936\%} of non-pointer words (24T extraction in 22.5\,ms, 4.25\,GiB/s). Fig.~\ref{fig:graph} demonstrates that CSR with 24-thread parallel LSD radix sort builds the dual-direction graph in \textbf{50.9\,ms} using \textbf{66.1\,MiB} peak RAM, achieving a \textbf{29.5$\times$ speedup} and \textbf{64.3\% memory reduction} over \texttt{std::map} (1,501.3\,ms, 185.1\,MiB). On-disk serialization saves the 65\,MiB graph in $\approx 80$\,ms and reproduces online results identically offline.
+
+Table~\ref{tab:ablation} and Fig.~\ref{fig:ablation} quantify the incremental ablation ladder: Mode~0 (\texttt{std::map} DFS), Mode~1 (CSR backward), Mode~2 (CSR + alignment/cycle/memo pruning), and Mode~3 (Asymmetric-MitM). At depth~5, Mode~3 reduces solve latency from 3,348.8\,ms to \textbf{3.17\,ms (1,055$\times$)}. At depth~7, Modes~0 and~1 exceed the 30\,s timeout, Mode~2 requires 9,603.4\,ms, and Mode~3 completes in \textbf{88.9\,ms (108$\times$ over Mode~2, $>338\times$ over baseline)}. Automated regression tests verify strict set equality ($\text{Mode~0} \equiv \text{Mode~1}$ and $\text{Mode~2} \equiv \text{Mode~3}$) with 100\% ground-truth recall.
+
+\begin{table}[t]
+\centering
+\caption{Solver Ablation Across Pointer Depths (Median of 5 Runs, 1T)}
+\label{tab:ablation}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+Depth & Mode 0 & Mode 1 & Mode 2 & \textbf{Mode 3} & Chains & Speedup \\
+      & (\texttt{map}) & (CSR) & (+Prune) & \textbf{(MitM)} & (M2/M3) & (vs.\ M0/M2) \\
+\midrule
+3 & 3.14\,ms & 1.86\,ms & 1.52\,ms & \textbf{0.23\,ms} & 184 & 13.7$\times$ / 6.7$\times$ \\
+5 & 3,349\,ms & 1,936\,ms & 34.46\,ms & \textbf{3.17\,ms} & 25,414 & \textbf{1,055$\times$} / 10.9$\times$ \\
+7 & $>$30\,s & $>$30\,s & 9,603\,ms & \textbf{88.9\,ms} & 1.25M & \textbf{$>$338$\times$} / \textbf{108$\times$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Asymmetric Split Sensitivity and Restart Convergence}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig5_kfwd_sensitivity.pdf}
+\caption{Forward/backward split sensitivity at depth~7 (1 thread): time-space Pareto trade-off around the backward-heavy side of the symmetric point ($k=3.5$).}
+\label{fig:kfwd}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig6_rescan_convergence.pdf}
+\caption{Candidate chain convergence across 4 independent \texttt{target\_sim} ASLR sessions ($12{,}933 \to 1 \to 1 \to 1$, ground truth preserved).}
+\label{fig:rescan}
+\end{figure}
+
+Fig.~\ref{fig:kfwd} sweeps $k_{\text{fwd}} \in \{0,\dots,5\}$ at depth~7 (1T). Pure backward search ($k=0$) takes 9,871\,ms (435.9M expansions). Latency drops sharply to a minimum of \textbf{80.1\,ms} at $k=3$ (123$\times$ speedup, slightly backward-heavy of symmetry $k=3.5$). Beyond symmetry ($k=4, 5$), $\approx 12\times$/level forward fan-out explodes the frontier to 2.27M nodes and trips the fuse ($k_{\text{eff}}=4$, 682\,ms). Crucially, \textbf{$k_{\text{fwd}}=2$ lies at the time-space Pareto knee}: at 88.0\,ms (within 10\% of optimal), its frontier holds only 14,925 nodes---\textbf{92\% less frontier memory} than $k=3$ (184,268 nodes). Across four independent ASLR restarts (Fig.~\ref{fig:rescan}), \texttt{RescanChains} converges $12{,}933 \to 1 \to 1 \to 1$ in 0.71\,ms, uniquely isolating the ground-truth chain.
+
+\subsection{Real 3D Engine Validation (Godot 4.3) and Cheat Engine 7.4 Comparison}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig7_godot4_real_engine.pdf}
+\caption{Real-engine validation on live 64-bit \textbf{Godot 4.3-stable} (880,313 edges, 24,792 static roots): (a) 22.0$\times$ single-thread MitM speedup and automatic fuse protection at $k=2$; (b) depth and offset scaling (24T); (c) unique cross-ASLR convergence ($2.30\text{M} \to 211 \to 1$) to exact \texttt{Node3D::Transform3D} chains.}
+\label{fig:godot}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig8_godot4_vs_ce.pdf}
+\caption{Head-to-head comparison against \textbf{Cheat Engine 7.4} on the same live Godot 4.3 process (24 threads, median of 5/5/3 runs with min--max whiskers): (a) latency decomposition separating core MitM solve from snapshot/graph/disk I/O; (b) peak working set and commit memory; (c) raw vs.\ compressed disk output size and core solver speedup.}
+\label{fig:vsce}
+\end{figure*}
+
+\begin{table*}[t]
+\centering
+\caption{Head-to-Head Benchmark on Live Godot 4.3-stable vs.\ Cheat Engine 7.4 (Same PID, 24 Threads, Median of 5/5/3 Runs)}
+\label{tab:vsce}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+Config & Ours Core & Ours E2E & CE 7.4 Scan & Speedup & Ours Peak & CE 7.4 Peak & Chains & File Size \\
+(24T, Static Roots) & Solve (ms) & (ms) & (ms) & (Solve / E2E) & WS / Commit (MiB) & WS / Commit (MiB) & (Ours / CE) & (Raw / \texttt{.PTR}) \\
+\midrule
+\textbf{Depth 5, \texttt{0x800}} (5 reps) & \textbf{74.8} & \textbf{217.5} & 1,906 & \textbf{25.5$\times$ / 8.76$\times$} & \textbf{277.4 / 293.8} & 363.2 / 705.7 & 83,759 / 79,936 & 6.37 / 0.92\,MiB \\
+\textbf{Depth 5, \texttt{0x1000}} (5 reps) & \textbf{308.9} & \textbf{1,929.4} & 1,954 & \textbf{6.33$\times$} / 1.01$\times$ & 1,233.2 / 1,350.1 & \textbf{400.6 / 706.1} & 3.11M / 1.00M$^*$ & 236.9 / 36.55\,MiB \\
+\textbf{Depth 6, \texttt{0x800}} (3 reps) & \textbf{481.2} & 2,760.5 & \textbf{1,938} & \textbf{4.03$\times$} / 0.70$\times$ & 1,701.8 / 1,874.3 & \textbf{416.7 / 706.9} & 4.36M / 1.00M$^*$ & 365.3 / 53.06\,MiB \\
+\bottomrule
+\multicolumn{9}{@{}l}{\footnotesize $^*$Cheat Engine 7.4 caps its ListView UI display (\texttt{lv\_count}) at 1,000,000 rows while streaming all discovered paths into compressed \texttt{.PTR} shards.}
+\end{tabular}
+\end{table*}
+
+We deployed a live 64-bit \textbf{Godot 4.3-stable} (126.8\,MiB C++ binary, OpenGL~3.3 renderer) 3D scene populated with terrain, lighting, camera, 40 colliding \texttt{CharacterBody3D} NPCs with nested child components, and a controllable \texttt{Player} \texttt{CharacterBody3D} ($\approx 166.4$\,MiB committed writable heap, 880,313 extracted pointer edges, 24,792 main-module static roots). Target values were native C++ \texttt{float32} player coordinates \texttt{Node3D::data.global\_transform.origin.x} and \texttt{local\_transform.origin.x}.
+
+Fig.~\ref{fig:godot} summarizes real-engine performance: snapshotting takes 78.7\,ms, AVX2 extraction takes 15.9\,ms (rejecting 96.85\% non-pointers), and 24-thread CSR graph construction takes 31.7\,ms (28.4\,MiB). On Depth~5 / \texttt{0x1000} (1T), Asymmetric-MitM ($k=1$) achieves a \textbf{22.0$\times$ speedup} over pure backward search ($4{,}984.0\,\text{ms} \to 226.2\,\text{ms}$, identical 2,302,510 chains, flat 768.9\,MiB WS). Moreover, because Godot's 24.8k static roots fan out 40.6$\times$ in one hop to 1.01M nodes, requesting $k_{\text{fwd}}=2$ automatically triggers the frontier fuse at $k_{\text{eff}}=1$, preventing OOM on a real production engine. Across three independent Windows ASLR restarts, \texttt{RescanChains} (0.03--0.06\,ms per restart) uniquely converges $2{,}302{,}510 \to 211 \to 1$ and $2{,}563{,}081 \to 116 \to 1$ to two exact 5-level C++ chains sharing identical prefixes:
+\begin{itemize}
+    \item \texttt{"Godot\_v4.3-stable\_win64.exe"+0x7E38260 -> [0x3F0, 0x98, 0x58, 0x10, 0x424]} (\texttt{global\_transform.x})
+    \item \texttt{"Godot\_v4.3-stable\_win64.exe"+0x7E38260 -> [0x3F0, 0x98, 0x58, 0x10, 0x454]} (\texttt{local\_transform.x})
+\end{itemize}
+Their terminal offset difference \texttt{0x454 - 0x424 = 0x30 = 48\,bytes} matches Godot~4's C++ \texttt{sizeof(Transform3D)} ($12 \times 4$\,B) to the exact byte.
+
+Table~\ref{tab:vsce} and Fig.~\ref{fig:vsce} report controlled head-to-head comparisons against \textbf{Cheat Engine 7.4} (\texttt{x86\_64-SSE4-AVX2}) on the exact same live Godot~4.3 PID (24 threads, static module roots, no thread stacks, no loops, 4-byte aligned, every run cross-checked via \texttt{CHAINCHECK MATCH} inside CE):
+\begin{itemize}
+    \item \textbf{Practical operating point (Depth~5, \texttt{0x800}):} Covering typical C++ struct offsets (including Godot's ground-truth chain max offset \texttt{0x454}), both tools find nearly identical chain counts (83,759 vs.\ 79,936). Our framework is \textbf{8.76$\times$ faster end-to-end} (217.5\,ms vs.\ 1,906\,ms) and \textbf{25.5$\times$ faster in core solving} (74.8\,ms), while consuming \textbf{23.6\% less peak working set} and \textbf{58.4\% less peak commit memory} (293.8 vs.\ 705.7\,MiB), avoiding CE's $\approx 1.8$\,s fixed pointermap setup overhead.
+    \item \textbf{Multi-million-chain regimes (3.1M--4.4M chains):} At Depth~5 / \texttt{0x1000} and Depth~6 / \texttt{0x800}, our core MitM solver remains \textbf{6.33$\times$ (308.9\,ms)} and \textbf{4.03$\times$ (481.2\,ms)} faster than CE's $\approx 1.94$\,s scan. However, 82\%--84\% of our end-to-end latency and 1.23--1.70\,GiB peak WS arise from materializing all chains in a \texttt{std::vector} and writing 236.9--365.3\,MiB uncompressed to disk, whereas CE streams compressed \texttt{.PTR} shards (36.6--53.1\,MiB, 6.5$\times$--6.9$\times$ smaller) at a flat $\approx 400$--417\,MiB WS.
+\end{itemize}
+
+% =============================================================================
+\section{Conclusion and Future Work}
+% =============================================================================
+
+We presented \texttt{mem-pointer-lab}, a C++20/AVX2 framework unifying algebraic-invariant anti-obfuscation scanning, parallel radix-sorted CSR pointer graphs, and fuse-protected Asymmetric-MitM pruning for modern 64-bit 3D game engines. Across both deterministic ECS benchmarks and live Godot~4.3 validation against Cheat Engine~7.4, our approach delivers up to 29.5$\times$ faster graph building, 1,055$\times$ deeper-search acceleration, unique ASLR convergence to exact C++ \texttt{Transform3D} chains, and 8.76$\times$ end-to-end speedup with 58.4\% lower commit memory at practical offset bounds.
+
+Our bottleneck decomposition directly points to two immediate future directions: (1) replacing in-memory raw chain emission with a \emph{streaming prefix-delta-compressed disk sink} to eliminate the 82\%+ I/O overhead at multi-million-chain scales while retaining our 4$\times$--25$\times$ core solver advantage; and (2) extending snapshot abstraction to streaming multi-GiB scenes (e.g., Unreal Engine~5) and cross-platform Linux/macOS targets.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

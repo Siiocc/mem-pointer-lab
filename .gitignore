@@ -29,3 +29,11 @@ real_engine_test/godot_out.txt
 real_engine_test/godot_err.txt
 real_engine_test/godot_project/.godot/
 results/invalid_runs/
+paper/figures/
+paper/*.zip
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.pdf
