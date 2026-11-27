@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+title: "mem-pointer-lab: Dynamic Memory Data Identification and Multi-Level Pointer Chain Optimization for Modern 3D Game Engines"
+message: "If you use this software or benchmark dataset in your research, please cite it using the metadata below."
+type: software
+authors:
+  - name: "Sii (Siiocc)"
+version: "1.0.0"
+date-released: "2026-11-27"
+license: MIT
+repository-code: "https://github.com/Siiocc/mem-pointer-lab"
+url: "https://github.com/Siiocc/mem-pointer-lab"
+abstract: >-
+  A Windows x64 C++20/AVX2 toolkit and research testbed for non-invasive dynamic memory
+  data identification (including key-free XOR and modular-2^32 affine differential scanning)
+  and multi-level pointer chain localization using Compressed Sparse Row Pointer Maps (CSR-PM)
+  and Asymmetric Meet-in-the-Middle (Asymmetric-MitM) pruning. Includes a reproducible ECS
+  target simulator, full ablation benchmarks, and real-engine validation on Godot 4.3-stable
+  with head-to-head comparison against Cheat Engine 7.4.
+keywords:
+  - 3D game engine
+  - dynamic memory analysis
+  - multi-level pointer chain
+  - compressed sparse row
+  - meet-in-the-middle
+  - AVX2
+  - Godot 4
+  - C++20
