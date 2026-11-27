@@ -23,6 +23,7 @@ __pycache__/
 
 # Real-engine local downloads & temporary outputs (re-download Godot 4.3 via official release)
 real_engine_test/godot4/
+real_engine_test/tectonic/
 real_engine_test/out/
 real_engine_test/godot_cmd.txt
 real_engine_test/godot_out.txt

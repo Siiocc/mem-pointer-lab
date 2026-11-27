@@ -18,9 +18,9 @@
 
 \title{Efficient Dynamic Memory Identification and Multi-Level Pointer Chain Localization for Modern 3D Game Engines via CSR Graphs and Asymmetric Bidirectional Pruning}
 
-\author{\IEEEauthorblockN{Sii (Siiocc)\IEEEauthorrefmark{1}}
-\IEEEauthorblockA{\IEEEauthorrefmark{1}Independent Researcher / Department of Computer Science (Edit Affiliation in Overleaf)\\
-Email: \texttt{your.email@institution.edu} \quad Artifact DOI: \url{https://doi.org/10.5281/zenodo.24586921}}
+\author{\IEEEauthorblockN{Sii (Siiocc)}
+\IEEEauthorblockA{Open-Source Systems Research\\
+Code: \url{https://github.com/Siiocc/mem-pointer-lab} \quad Artifact DOI: \url{https://doi.org/10.5281/zenodo.24586921}}
 }
 
 \maketitle
@@ -220,7 +220,8 @@ Table~\ref{tab:ablation} and Fig.~\ref{fig:ablation} quantify the incremental ab
 \centering
 \caption{Solver Ablation Across Pointer Depths (Median of 5 Runs, 1T)}
 \label{tab:ablation}
-\setlength{\tabcolsep}{4pt}
+\resizebox{\columnwidth}{!}{%
+\setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{@{}rrrrrrr@{}}
 \toprule
 Depth & Mode 0 & Mode 1 & Mode 2 & \textbf{Mode 3} & Chains & Speedup \\
@@ -230,7 +231,8 @@ Depth & Mode 0 & Mode 1 & Mode 2 & \textbf{Mode 3} & Chains & Speedup \\
 5 & 3,349\,ms & 1,936\,ms & 34.46\,ms & \textbf{3.17\,ms} & 25,414 & \textbf{1,055$\times$} / 10.9$\times$ \\
 7 & $>$30\,s & $>$30\,s & 9,603\,ms & \textbf{88.9\,ms} & 1.25M & \textbf{$>$338$\times$} / \textbf{108$\times$} \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 \subsection{Asymmetric Split Sensitivity and Restart Convergence}
@@ -271,6 +273,7 @@ Fig.~\ref{fig:kfwd} sweeps $k_{\text{fwd}} \in \{0,\dots,5\}$ at depth~7 (1T). P
 \centering
 \caption{Head-to-Head Benchmark on Live Godot 4.3-stable vs.\ Cheat Engine 7.4 (Same PID, 24 Threads, Median of 5/5/3 Runs)}
 \label{tab:vsce}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}lrrrrrrrr@{}}
 \toprule
 Config & Ours Core & Ours E2E & CE 7.4 Scan & Speedup & Ours Peak & CE 7.4 Peak & Chains & File Size \\
@@ -281,7 +284,8 @@ Config & Ours Core & Ours E2E & CE 7.4 Scan & Speedup & Ours Peak & CE 7.4 Peak 
 \textbf{Depth 6, \texttt{0x800}} (3 reps) & \textbf{481.2} & 2,760.5 & \textbf{1,938} & \textbf{4.03$\times$} / 0.70$\times$ & 1,701.8 / 1,874.3 & \textbf{416.7 / 706.9} & 4.36M / 1.00M$^*$ & 365.3 / 53.06\,MiB \\
 \bottomrule
 \multicolumn{9}{@{}l}{\footnotesize $^*$Cheat Engine 7.4 caps its ListView UI display (\texttt{lv\_count}) at 1,000,000 rows while streaming all discovered paths into compressed \texttt{.PTR} shards.}
-\end{tabular}
+\end{tabular}%
+}
 \end{table*}
 
 We deployed a live 64-bit \textbf{Godot 4.3-stable} (126.8\,MiB C++ binary, OpenGL~3.3 renderer) 3D scene populated with terrain, lighting, camera, 40 colliding \texttt{CharacterBody3D} NPCs with nested child components, and a controllable \texttt{Player} \texttt{CharacterBody3D} ($\approx 166.4$\,MiB committed writable heap, 880,313 extracted pointer edges, 24,792 main-module static roots). Target values were native C++ \texttt{float32} player coordinates \texttt{Node3D::data.global\_transform.origin.x} and \texttt{local\_transform.origin.x}.
