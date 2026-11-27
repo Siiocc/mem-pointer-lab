@@ -181,14 +181,14 @@ To enable controlled ablation experiments with exact ground truth, we developed 
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{figures/fig1_snapshot_threads.pdf}
+\includegraphics[width=0.92\columnwidth]{figures/fig1_snapshot_threads.pdf}
 \caption{Snapshot read latency and throughput across reader thread counts on a 273.6\,MiB target heap (298 chunks of 2\,MiB, median of 5 runs).}
 \label{fig:snap}
 \end{figure}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{figures/fig2_scanner_simd.pdf}
+\includegraphics[width=0.92\columnwidth]{figures/fig2_scanner_simd.pdf}
 \caption{Scalar vs.\ AVX2 scan latency and throughput across exact and algebraic-invariant differential kernels (273.6\,MiB per snapshot, median of 5).}
 \label{fig:simd}
 \end{figure}
@@ -240,14 +240,14 @@ Depth & Mode 0 & Mode 1 & Mode 2 & \textbf{Mode 3} & Chains & Speedup \\
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{figures/fig5_kfwd_sensitivity.pdf}
+\includegraphics[width=0.92\columnwidth]{figures/fig5_kfwd_sensitivity.pdf}
 \caption{Forward/backward split sensitivity at depth~7 (1 thread): time-space Pareto trade-off around the backward-heavy side of the symmetric point ($k=3.5$).}
 \label{fig:kfwd}
 \end{figure}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{figures/fig6_rescan_convergence.pdf}
+\includegraphics[width=0.92\columnwidth]{figures/fig6_rescan_convergence.pdf}
 \caption{Candidate chain convergence across 4 independent \texttt{target\_sim} ASLR sessions ($12{,}933 \to 1 \to 1 \to 1$, ground truth preserved).}
 \label{fig:rescan}
 \end{figure}
@@ -258,14 +258,14 @@ Fig.~\ref{fig:kfwd} sweeps $k_{\text{fwd}} \in \{0,\dots,5\}$ at depth~7 (1T). P
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=\textwidth]{figures/fig7_godot4_real_engine.pdf}
+\includegraphics[width=0.90\textwidth]{figures/fig7_godot4_real_engine.pdf}
 \caption{Real-engine validation on live 64-bit \textbf{Godot 4.3-stable} (880,313 edges, 24,792 static roots): (a) 22.0$\times$ single-thread MitM speedup and automatic fuse protection at $k=2$; (b) depth and offset scaling (24T); (c) unique cross-ASLR convergence ($2.30\text{M} \to 211 \to 1$) to exact \texttt{Node3D::Transform3D} chains.}
 \label{fig:godot}
 \end{figure*}
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=\textwidth]{figures/fig8_godot4_vs_ce.pdf}
+\includegraphics[width=0.90\textwidth]{figures/fig8_godot4_vs_ce.pdf}
 \caption{Head-to-head comparison against \textbf{Cheat Engine 7.4} on the same live Godot 4.3 process (24 threads, median of 5/5/3 runs with min--max whiskers): (a) latency decomposition separating core MitM solve from snapshot/graph/disk I/O; (b) peak working set and commit memory; (c) raw vs.\ compressed disk output size and core solver speedup.}
 \label{fig:vsce}
 \end{figure*}
