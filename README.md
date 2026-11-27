@@ -1,6 +1,7 @@
 # mem-pointer-lab
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24586921.svg)](https://doi.org/10.5281/zenodo.24586921)
+[![Preprint DOI](https://img.shields.io/badge/Preprint%20DOI-10.5281%2Fzenodo.24587442-informational.svg)](https://doi.org/10.5281/zenodo.24587442)
+[![Software DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24586921.svg)](https://doi.org/10.5281/zenodo.24586921)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![C++20](https://img.shields.io/badge/C%2B%2B-20%20%2F%20AVX2-00599C.svg)](CMakeLists.txt)
 
@@ -271,7 +272,17 @@ target_sim --depth <3..8> --noise <N> --seed <S> [--session <S>] [--stale <K>]
 If you use this codebase, ECS benchmark simulator, or the Godot 4.3 / Cheat Engine 7.4 comparison dataset in academic work, please cite:
 
 ```bibtex
-@software{siiocc_2026_mem_pointer_lab,
+@misc{li_2026_mem_pointer_lab_preprint,
+  author       = {Siyuan Li},
+  title        = {Efficient Dynamic Memory Identification and Multi-Level Pointer Chain Localization for Modern 3D Game Engines via CSR Graphs and Asymmetric Bidirectional Pruning},
+  month        = nov,
+  year         = 2026,
+  publisher    = {Zenodo},
+  doi          = {10.5281/zenodo.24587442},
+  url          = {https://doi.org/10.5281/zenodo.24587442}
+}
+
+@software{li_2026_mem_pointer_lab_software,
   author       = {Siyuan Li},
   title        = {{mem-pointer-lab: Dynamic Memory Data Identification and Multi-Level Pointer Chain Optimization for Modern 3D Game Engines}},
   month        = nov,

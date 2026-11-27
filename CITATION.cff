@@ -29,3 +29,15 @@ keywords:
   - AVX2
   - Godot 4
   - C++20
+preferred-citation:
+  type: article
+  authors:
+    - family-names: "Li"
+      given-names: "Siyuan"
+      affiliation: "China University of Mining and Technology"
+      email: "sii@cumt.edu.cn"
+  title: "Efficient Dynamic Memory Identification and Multi-Level Pointer Chain Localization for Modern 3D Game Engines via CSR Graphs and Asymmetric Bidirectional Pruning"
+  year: 2026
+  month: 11
+  doi: "10.5281/zenodo.24587442"
+  url: "https://doi.org/10.5281/zenodo.24587442"
